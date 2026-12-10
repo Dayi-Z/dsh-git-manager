@@ -108,6 +108,8 @@ export class GitManagerApi {
   /** 手动收录本地仓库（monorepo 内嵌套仓库等 DSH 未注册场景）。 */
   addRepo(path: string): Promise<WorkspaceEntry[]> { return call('/gitm/repos-add', { path }) }
   removeRepo(path: string): Promise<WorkspaceEntry[]> { return call('/gitm/repos-remove', { path }) }
+  /** 向下扫描一个容器目录里的所有 git 仓库（默认 3 层），返回合并后的清单。 */
+  scanRepos(path: string, depth?: number): Promise<WorkspaceEntry[]> { return call('/gitm/repos-scan', { path, ...(depth === undefined ? {} : { depth }) }) }
   branches(path: string): Promise<BranchesView> { return call('/gitm/branches', { path }) }
   graph(path: string): Promise<GraphView> { return call('/gitm/graph', { path }) }
   flow(path: string): Promise<FlowSnapshot> { return call('/gitm/flow', { path }) }

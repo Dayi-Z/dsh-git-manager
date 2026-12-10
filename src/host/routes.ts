@@ -22,8 +22,9 @@ import {
   mergePR, prMapByCommit, repoFromUrl, reviewPR, commentIssue, createIssue,
 } from './github-service.ts'
 import { ancestorOriginUrl } from './git-service.ts'
-import { shelfAdd, shelfList, shelfRemove } from './repo-store.ts'
+import { shelfAdd, shelfAddAuto, shelfList, shelfRemove } from './repo-store.ts'
 import { gitRootOf } from './git-root.ts'
+import { scanRepos } from './repo-scan.ts'
 import type { ActivityTracker } from './activity.ts'
 
 type Envelope<T> = { ok: true; value: T } | { ok: false; error: GitError }
@@ -198,6 +199,24 @@ export function route(services: Services) {
           // 已经是注册工作区就不要往插件货架上再塞一条重复项。
           if (!ctx.workspaceRegistry.list().some((w) => w.path === root)) {
             shelfAdd({ path: root, title: root.split(/[\\/]/).pop() })
+          }
+          return await listGitWorkspaces(ctx)
+        })
+      }
+      // 向下扫描容器目录：会话 cwd 常常是"套着十几个仓库的文件夹"，只看向上
+      // 关系时下拉框里只有容器本身。这里把 cwd 自身所属的仓库、以及它下面
+      // （最多 3 层）的仓库一次收进货架，返回最新清单。
+      case '/gitm/repos-scan': {
+        const p = field(payload, 'path')
+        if (p === null) return fail(res, BAD_REQUEST, 400)
+        const depth = numField(payload, 'depth')
+        return wrap(async () => {
+          let canonical: string
+          try { canonical = await realpath(p) } catch { throw Object.assign(new Error('路径不存在'), { gitError: { code: 'bad-request', message: 'path not found' } }) }
+          const own = gitRootOf(canonical)
+          if (own !== null) shelfAddAuto(own, own.split(/[\\/]/).pop())
+          for (const repoRoot of scanRepos(canonical, depth ?? undefined)) {
+            shelfAddAuto(repoRoot, repoRoot.split(/[\\/]/).pop())
           }
           return await listGitWorkspaces(ctx)
         })

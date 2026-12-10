@@ -38,7 +38,7 @@ import { css } from './styles.ts'
 // ---------------------------------------------------------------------------
 
 /** 构建标识：设置菜单页脚显示，一眼诊断浏览器端缓存滞后（与 package.json version 同步）。 */
-const GM_VERSION = '2.0.0'
+const GM_VERSION = '2.1.0'
 
 type PollSpeed = 'fast' | 'std' | 'slow'
 const POLL_SCALE: Record<PollSpeed, number> = { fast: 0.5, std: 1, slow: 2 }
@@ -1714,6 +1714,10 @@ function CompassPanelInner({ api, sessions, cwd, sessionId, collapsed = false, o
   // 收录仓库的内联输入行状态。
   const [addOpen, setAddOpen] = useState(false)
   const [addValue, setAddValue] = useState('')
+  // 向下扫描容器目录（D:\Harness 这类"仓库里套仓库"的文件夹）的状态。
+  const [scanning, setScanning] = useState(false)
+  /** 清单为空时只自动扫一次，避免在非仓库目录上反复扫。 */
+  const autoScanned = useRef(false)
 
   const startDevice = (): void => {
     setDeviceBusy(true)
@@ -1825,6 +1829,36 @@ function CompassPanelInner({ api, sessions, cwd, sessionId, collapsed = false, o
     if (!path) return
     void api.removeRepo(path).then(setWorkspaces).catch(() => {})
   }
+  /**
+   * 扫描目录里的 git 仓库并收进货架。"当前仓库"是容器（或压根没仓库）时，
+   * 只靠下拉框/会话 cwd 永远看不见里面那些独立仓库——向下扫一次即可列出它们。
+   * 没有当前仓库就扫会话目录（宿主会先向上找它所属的仓库，再向下扫子目录）。
+   */
+  const runScan = (): void => {
+    const target = path !== '' ? path : (ownCwd ?? '')
+    if (target === '') { setAddOpen(true); setAddValue(''); return }
+    setScanning(true)
+    void api.scanRepos(target)
+      .then((ws) => { setWorkspaces(ws); setTick((x) => x + 1); report('ok', t('repo.scanned'), `${ws.length} · ${target}`) })
+      .catch((e) => reportError(t('op.failed'), e))
+      .finally(() => setScanning(false))
+  }
+
+  /** 清单为空时自动扫一次会话目录：首次打开面板就能看到本地仓库，而不是空下拉框。 */
+  useEffect(() => {
+    if (!wsLoaded || autoScanned.current) return
+    if (workspaces.length > 0) { autoScanned.current = true; return }
+    if (ownCwd === undefined || ownCwd === '') return
+    autoScanned.current = true
+    void api.scanRepos(ownCwd, 2)
+      .then((ws) => {
+        setWorkspaces(ws)
+        const first = ws[0]
+        if (first !== undefined && path === '') setPath(first.path)
+      })
+      .catch(() => { /* 扫描失败保持空清单，用户可手动收录 */ })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wsLoaded, workspaces.length, ownCwd])
 
   useEffect(() => {
     if (!path) return
@@ -1881,6 +1915,7 @@ function CompassPanelInner({ api, sessions, cwd, sessionId, collapsed = false, o
             ))}
           </select>
           <button className="gm-btn sm" onClick={() => { setAddOpen(!addOpen); setAddValue('') }} title={t('repo.add')}><Icon name="plus" size={14} /></button>
+          <button className="gm-btn sm" onClick={runScan} disabled={scanning} title={t('repo.scan')}><Icon name="folder-tree" size={14} /></button>
           <button className="gm-btn sm" onClick={removeCurrentRepo} title={t('repo.removeCurrent')}><Icon name="trash" size={14} /></button>
           <button className="gm-btn sm" onClick={() => setTick((x) => x + 1)} title={t('common.refresh')}><Icon name="sync" size={14} /></button>
           <button className="gm-btn sm" onClick={() => setSettingsOpen(!settingsOpen)} title={t('settings.title')}><Icon name="gear" size={13} /></button>

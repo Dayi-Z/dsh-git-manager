@@ -1,6 +1,6 @@
 {
   "name": "dsh-git-manager",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "A GitHub-connected visual git manager for DeepSeek Harness — guided flow (branch → commit → push → PR → review → merge), commit graph with PR/CI badges, one-click GitHub login, and structured git tools for the agent. Its panel chrome rides the DSH theme tokens, so it re-skins with the host and every dsh-web-ui skin.",
   "license": "MIT",
   "author": "dsh-git-manager contributors",
