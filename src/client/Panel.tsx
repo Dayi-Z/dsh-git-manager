@@ -38,7 +38,7 @@ import { css } from './styles.ts'
 // ---------------------------------------------------------------------------
 
 /** 构建标识：设置菜单页脚显示，一眼诊断浏览器端缓存滞后（与 package.json version 同步）。 */
-const GM_VERSION = '2.1.0'
+const GM_VERSION = '2.3.0'
 
 type PollSpeed = 'fast' | 'std' | 'slow'
 const POLL_SCALE: Record<PollSpeed, number> = { fast: 0.5, std: 1, slow: 2 }
@@ -1558,12 +1558,21 @@ const TEAM_STATUS: Record<string, string> = {
 
 function Team({ api, path }: { api: GitManagerApi; path?: string }): JSX.Element {
   const { data: view, error, reload } = usePoll(() => api.team(path), [path], 6000)
+  /** 正在处理的 worktree 动作（`mk:<taskId>` / `rm:<taskId>`），按钮据此禁用。 */
+  const [busy, setBusy] = useState<string | null>(null)
   // 轮询失败只报一次（单槽横幅），恢复后再失败会再次提示。
   const lastError = useRef<string | null>(null)
   useEffect(() => {
     if (error !== null && error !== lastError.current) report('err', t('common.error'), error)
     lastError.current = error
   }, [error])
+
+  const act = async (key: string, fn: () => Promise<unknown>, okKey: string): Promise<void> => {
+    setBusy(key)
+    try { await fn(); reload(); report('ok', t(okKey)) }
+    catch (e) { reportError(t('team.wt.failed'), e) }
+    finally { setBusy(null) }
+  }
 
   return (
     <div className="gm-team">
@@ -1609,6 +1618,7 @@ function Team({ api, path }: { api: GitManagerApi; path?: string }): JSX.Element
                       : board.tasks.map((task) => {
                         const offline = task.live === false && task.status === 'in_progress'
                         const scopeOk = task.writeScopes.length > 0 && task.scopeHits.length === 0
+                        const repoForTask = task.repo ?? board.repo
                         return (
                           <div className="gm-team-task" key={task.id}>
                             <div className="gm-team-task-line">
@@ -1627,6 +1637,42 @@ function Team({ api, path }: { api: GitManagerApi; path?: string }): JSX.Element
                                 <Icon name="alert" size={11} /> {t('team.task.overrun')} · {task.scopeHits.join(', ')}
                               </div>
                             ) : scopeOk ? <div className="gm-team-scope-ok">{t('team.task.scopeOk')}</div> : null}
+                            {task.worktree !== null ? (
+                              <div className="gm-team-wt">
+                                <span className="wt-branch" title={task.worktree.path}>
+                                  <Icon name="git-branch" size={11} /> {task.worktree.branch}
+                                </span>
+                                <span className="wt-meta">
+                                  {task.worktree.exists ? `${task.worktree.changedFiles} ${t('team.files')}` : t('team.wt.missing')}
+                                </span>
+                                {task.worktree.exists && task.worktree.current !== null && task.worktree.current !== task.worktree.branch
+                                  ? <span className="wt-drift" title={task.worktree.current}>{t('team.wt.drift')}</span>
+                                  : null}
+                                <button
+                                  className="gm-btn sm"
+                                  disabled={busy !== null}
+                                  title={task.worktree.path}
+                                  onClick={() => act(`rm:${task.id}`, () => api.removeWorktree(task.id, { rootId: board.rootId }), 'team.wt.removed')}
+                                >{t('team.wt.remove')}</button>
+                                {task.worktree.exists && task.worktree.changedFiles > 0 ? (
+                                  <button
+                                    className="gm-btn sm"
+                                    disabled={busy !== null}
+                                    title={t('team.wt.forceHint')}
+                                    onClick={() => act(`rmf:${task.id}`, () => api.removeWorktree(task.id, { rootId: board.rootId, force: true }), 'team.wt.removed')}
+                                  >{t('team.wt.force')}</button>
+                                ) : null}
+                              </div>
+                            ) : repoForTask !== null ? (
+                              <div className="gm-team-wt">
+                                <span className="wt-meta">{t('team.wt.none')}</span>
+                                <button
+                                  className="gm-btn sm"
+                                  disabled={busy !== null}
+                                  onClick={() => act(`mk:${task.id}`, () => api.createWorktree(repoForTask, task.id, { subject: task.subject, rootId: board.rootId }), 'team.wt.created')}
+                                >{t('team.wt.create')}</button>
+                              </div>
+                            ) : null}
                           </div>
                         )
                       })}

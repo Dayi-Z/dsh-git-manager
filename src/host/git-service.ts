@@ -83,6 +83,14 @@ export class GitService {
     private readonly gate: WorkspaceGate,
   ) {}
 
+  /**
+   * 裸调用（不过 workspace 门禁）。宿主内部的派生操作使用——worktree 目录本身
+   * 不是已注册工作区，调用方（worktrees.ts）已经用 gitRootOf 校验过主仓库根。
+   */
+  async runRaw(argv: readonly string[], cwd: string): Promise<GitRunResult> {
+    return await this.runner.run(argv, cwd)
+  }
+
   private async requireWorkspace(path: string): Promise<string> {
     const verdict = await this.gate(path)
     if (!verdict.ok) throw Object.assign(new Error(verdict.error.message), { gitError: verdict.error })

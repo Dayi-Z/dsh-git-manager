@@ -26,6 +26,7 @@ import { shelfAdd, shelfAddAuto, shelfList, shelfRemove } from './repo-store.ts'
 import { gitRootOf } from './git-root.ts'
 import { scanRepos } from './repo-scan.ts'
 import { collectTeam } from './team.ts'
+import { createWorktree, listWorktreeViews, removeWorktree } from './worktrees.ts'
 import type { ActivityTracker } from './activity.ts'
 
 type Envelope<T> = { ok: true; value: T } | { ok: false; error: GitError }
@@ -192,6 +193,40 @@ export function route(services: Services) {
       case '/gitm/team': {
         const p = field(payload, 'path')
         return wrap(async () => await collectTeam(ctx, service, p))
+      }
+      // 任务级 worktree 隔离：为单个 Team 任务派生独立目录 + 分支。
+      case '/gitm/worktrees': {
+        const p = field(payload, 'path')
+        const rootId = field(payload, 'rootId')
+        return wrap(async () => ({
+          entries: await listWorktreeViews(service, {
+            ...(p === null ? {} : { repo: p }),
+            ...(rootId === null ? {} : { rootId }),
+          }),
+        }))
+      }
+      case '/gitm/worktree-create': {
+        const p = field(payload, 'path')
+        const taskId = field(payload, 'taskId')
+        if (p === null || taskId === null) return fail(res, BAD_REQUEST, 400)
+        const subject = field(payload, 'subject')
+        const base = field(payload, 'base')
+        const rootId = field(payload, 'rootId')
+        return wrap(async () => await createWorktree(service, {
+          path: p,
+          taskId,
+          ...(subject === null ? {} : { subject }),
+          ...(base === null ? {} : { base }),
+          rootId,
+        }))
+      }
+      case '/gitm/worktree-remove': {
+        const taskId = field(payload, 'taskId')
+        if (taskId === null) return fail(res, BAD_REQUEST, 400)
+        const rootId = field(payload, 'rootId')
+        const force = boolField(payload, 'force') ?? false
+        const deleteBranch = boolField(payload, 'deleteBranch') ?? false
+        return wrap(async () => await removeWorktree(service, { taskId, rootId }, { force, deleteBranch }))
       }
       case '/gitm/repos-add': {
         const p = field(payload, 'path')

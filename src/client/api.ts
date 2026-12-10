@@ -88,7 +88,14 @@ export interface PullRequestDetail extends PullRequestSummary {
   comments: Array<{ id: number; user: string; path: string; line?: number | null; body: string; createdAt: string }>
   checkRuns: Array<{ name: string; status: string; conclusion: string | null }>
 }
-/** 团队任务 × git 落点（/gitm/team 的单行）。 */
+/** 团队任务的 git 落点。 */
+export interface TeamTaskWorktree {
+  path: string
+  branch: string
+  exists: boolean
+  current: string | null
+  changedFiles: number
+}
 export interface TeamTaskRow {
   id: string
   subject: string
@@ -105,6 +112,8 @@ export interface TeamTaskRow {
   repo: string | null
   branch: string | null
   changedFiles: number
+  /** 该任务派生的 worktree（没有则为 null）。 */
+  worktree: TeamTaskWorktree | null
   live: boolean
 }
 export interface TeamMemberRow {
@@ -134,6 +143,21 @@ export interface TeamView {
   focus: { path: string; repo: string | null; branch: string | null; changedFiles: number } | null
   ms: number
 }
+/** 任务级 worktree（/gitm/worktrees 的单行）。 */
+export interface WorktreeEntry {
+  taskId: string
+  rootId: string | null
+  repo: string
+  path: string
+  branch: string
+  subject: string
+  base: string
+  seq: number
+  createdAt: number
+  exists: boolean
+  changedFiles: number | null
+  current: string | null
+}
 export interface RepoInfo { owner: string; repo: string; branch: string; prNumber: number | null; connected: boolean; login?: string }export interface OpResult { ok: boolean; output: string; error?: { code: string; message: string } }
 export interface IssueSummary {
   number: number; title: string; state: 'open' | 'closed'; user: string;
@@ -157,6 +181,18 @@ export class GitManagerApi {
   scanRepos(path: string, depth?: number): Promise<WorkspaceEntry[]> { return call('/gitm/repos-scan', { path, ...(depth === undefined ? {} : { depth }) }) }
   /** Agent Team 任务板 × git 落点（只读聚合；宿主没装配 agentTeams 时 available=false）。 */
   team(path?: string): Promise<TeamView> { return call('/gitm/team', path === undefined ? {} : { path }) }
+  /** 任务级 worktree 台账（带上磁盘现状）。 */
+  worktrees(path?: string, rootId?: string): Promise<{ entries: WorktreeEntry[] }> {
+    return call('/gitm/worktrees', { ...(path === undefined ? {} : { path }), ...(rootId === undefined ? {} : { rootId }) })
+  }
+  /** 为一个 Team 任务派生 worktree + 分支。 */
+  createWorktree(path: string, taskId: string, opts?: { subject?: string; base?: string; rootId?: string }): Promise<WorktreeEntry> {
+    return call('/gitm/worktree-create', { path, taskId, ...(opts ?? {}) })
+  }
+  /** 移除任务 worktree（force = 丢弃未提交改动；deleteBranch = 顺手删分支）。 */
+  removeWorktree(taskId: string, opts?: { rootId?: string; force?: boolean; deleteBranch?: boolean }): Promise<{ removed: boolean; branchDeleted: boolean; path: string }> {
+    return call('/gitm/worktree-remove', { taskId, ...(opts ?? {}) })
+  }
   branches(path: string): Promise<BranchesView> { return call('/gitm/branches', { path }) }
   graph(path: string): Promise<GraphView> { return call('/gitm/graph', { path }) }
   flow(path: string): Promise<FlowSnapshot> { return call('/gitm/flow', { path }) }

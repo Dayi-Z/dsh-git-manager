@@ -431,6 +431,11 @@ export const css = `
 .gm-team-member{display:flex;align-items:baseline;gap:8px;font-size:11px}
 .gm-team-member .n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gm-team-member .m{margin-left:auto;flex:none;color:var(--gm-fg-3);font-family:var(--gm-mono);font-size:10px}
+.gm-team-wt{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:3px;padding-left:2px}
+.gm-team-wt .wt-branch{display:inline-flex;align-items:center;gap:4px;min-width:0;color:var(--gm-fg-2);font-family:var(--gm-mono);font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gm-team-wt .wt-meta{color:var(--gm-fg-3);font-family:var(--gm-mono);font-size:10px}
+.gm-team-wt .wt-drift{color:var(--gm-amber);font:var(--dsw-font-xxxs-11)}
+.gm-team-wt .gm-btn:first-of-type{margin-left:auto}
 
 /* ── Settings popover (overlay: hairline + token elevation) ────────────── */
 

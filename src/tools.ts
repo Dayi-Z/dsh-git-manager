@@ -16,6 +16,7 @@ import type { GitService } from './host/git-service.ts'
 import * as gh from './host/github-service.ts'
 import type { EventBus } from './host/event-bus.ts'
 import { checkPreApproval, panelApprovalBroker } from './host/event-bus.ts'
+import { createWorktree, listWorktreeViews, removeWorktree } from './host/worktrees.ts'
 
 interface ToolExec {
   name: string
@@ -167,6 +168,9 @@ function summarizeArgs(tool: string, args: Record<string, unknown>): string {
     case 'git_status': return `status of ${args.workspace}`
     case 'git_diff': return `diff ${args.file} in ${args.workspace}`
     case 'git_branches': return `branches of ${args.workspace}`
+    case 'git_worktree_create': return `worktree for task ${args.taskId} in ${args.workspace}`
+    case 'git_worktree_list': return `worktrees of ${args.workspace}`
+    case 'git_worktree_remove': return `remove worktree for task ${args.taskId}`
     case 'github_pr_create': return `create PR "${args.title}" (${args.head} → ${args.base})`
     case 'github_pr_merge': return `merge PR #${args.number}`
     case 'github_pr_comment': return `comment on PR #${args.number}`
@@ -432,6 +436,66 @@ export function registerTools(ctx: Context, service: GitService, eventBus?: Even
         await requireApproval(ctx, exec, `submit PR review (${args.state}) on #${args.number} in ${args.owner}/${args.repo}`, eventBus)
         await gh.reviewPR(args.owner, args.repo, args.number, args.state as 'APPROVE' | 'REQUEST_CHANGES' | 'COMMENT', args.body || undefined)
         return { reviewed: true }
+      },
+    }, eventBus),
+    looseTool({
+      name: 'git_worktree_create',
+      description: 'Create an isolated git worktree + branch for ONE Agent Team task, so that several teammates can edit the same repository without overwriting each other. Returns { path, branch, repo, base }. Then have that task\'s teammate work with absolute paths under `path` (or pass `path` as the subagent working directory when the spawn tool supports a cwd). Local only — it writes files and a branch but never touches the remote, so it is not approval-gated. Directory layout: <repo>/.agents/worktrees/task-<n>, branch team/task-<n>-<slug>.',
+      parameters: {
+        workspace: prop('string', true, 'Absolute path inside the git repository (repo root or any subdirectory).'),
+        taskId: prop('string', true, 'Agent Team task id this worktree belongs to.'),
+        subject: prop('string', false, 'Task subject, used for the branch slug.'),
+        base: prop('string', false, 'Base branch or commit for the new branch (default: current branch).'),
+        rootId: prop('string', false, 'Team root session id, when known — keeps two roots\' tasks apart.'),
+      },
+      output: objectOutput,
+      async execute(args: { workspace: string; taskId: string; subject?: string; base?: string; rootId?: string }) {
+        const verdict = await gate(args.workspace)
+        if (!verdict.ok) throw new Error(`workspace not registered: ${args.workspace}`)
+        return await createWorktree(service, {
+          path: args.workspace,
+          taskId: args.taskId,
+          ...(args.subject === undefined ? {} : { subject: args.subject }),
+          ...(args.base === undefined ? {} : { base: args.base }),
+          rootId: args.rootId ?? null,
+        })
+      },
+    }, eventBus),
+    looseTool({
+      name: 'git_worktree_list',
+      description: 'List the task worktrees derived from a git workspace, with disk existence and uncommitted change counts. Read-only.',
+      parameters: {
+        workspace: prop('string', true, 'Absolute path inside the git repository.'),
+        rootId: prop('string', false, 'Only list worktrees of this Team root session.'),
+      },
+      output: objectOutput,
+      async execute(args: { workspace: string; rootId?: string }) {
+        const verdict = await gate(args.workspace)
+        if (!verdict.ok) throw new Error(`workspace not registered: ${args.workspace}`)
+        return {
+          entries: await listWorktreeViews(service, {
+            repo: args.workspace,
+            ...(args.rootId === undefined ? {} : { rootId: args.rootId }),
+          }),
+        }
+      },
+    }, eventBus),
+    looseTool({
+      name: 'git_worktree_remove',
+      description: 'REMOVE a task worktree (deletes its working directory; uncommitted changes there are lost when force=true). THIS DELETES FILES — gated by the dsh-git-manager panel approval card, which works under any approval policy. Without an open Git panel it fails fast — ask the user to open the Git panel, then retry.',
+      parameters: {
+        taskId: prop('string', true, 'Agent Team task id whose worktree should be removed.'),
+        rootId: prop('string', false, 'Team root session id, when known.'),
+        force: prop('boolean', false, 'Force removal even with uncommitted changes.'),
+        deleteBranch: prop('boolean', false, 'Also delete the derived team/task-* branch.'),
+      },
+      output: objectOutput,
+      async execute(args: { taskId: string; rootId?: string; force?: boolean; deleteBranch?: boolean }, exec: ToolExec) {
+        await requireApproval(ctx, exec, `remove worktree of task ${args.taskId}`, eventBus)
+        return await removeWorktree(service, { taskId: args.taskId, rootId: args.rootId ?? null }, {
+          force: args.force === true,
+          deleteBranch: args.deleteBranch === true,
+        })
       },
     }, eventBus),
   ]

@@ -289,6 +289,16 @@ const zh: Dict = {
   'team.files': '个文件',
   'team.failure': '任务板投影故障',
   'team.ms': '采集耗时',
+  'team.wt.none': '未派生 worktree',
+  'team.wt.create': '派生 worktree',
+  'team.wt.remove': '清理',
+  'team.wt.force': '强删',
+  'team.wt.forceHint': '丢弃该 worktree 里未提交的改动后删除',
+  'team.wt.created': '已派生 worktree + 分支',
+  'team.wt.removed': 'worktree 已清理',
+  'team.wt.missing': '目录已消失',
+  'team.wt.drift': '分支已切换',
+  'team.wt.failed': 'worktree 操作失败',
 }
 
 const en: Dict = {
@@ -574,6 +584,16 @@ const en: Dict = {
   'team.files': 'files',
   'team.failure': 'Task board projection failure',
   'team.ms': 'Collected in',
+  'team.wt.none': 'No worktree derived',
+  'team.wt.create': 'Create worktree',
+  'team.wt.remove': 'Remove',
+  'team.wt.force': 'Force remove',
+  'team.wt.forceHint': 'Delete the worktree and discard its uncommitted changes',
+  'team.wt.created': 'Worktree and branch created',
+  'team.wt.removed': 'Worktree removed',
+  'team.wt.missing': 'Directory is gone',
+  'team.wt.drift': 'Branch switched',
+  'team.wt.failed': 'Worktree operation failed',
 }
 
 let dict: Dict = zh

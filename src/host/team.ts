@@ -10,8 +10,10 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
+import { existsSync } from 'node:fs'
 import { gitRootOf } from './git-root.ts'
 import type { GitService } from './git-service.ts'
+import { findWorktree } from './worktrees.ts'
 
 /** 团队任务的 git 落点。 */
 export interface TeamTaskRow {
@@ -33,8 +35,22 @@ export interface TeamTaskRow {
   repo: string | null
   branch: string | null
   changedFiles: number
+  /** 该任务派生的 worktree（没有则为 null）。 */
+  worktree: TeamTaskWorktree | null
   /** owner 是否仍在线（未释放）。 */
   live: boolean
+}
+
+/** 任务级 worktree 现状。 */
+export interface TeamTaskWorktree {
+  path: string
+  /** 派生时创建的分支（台账）。 */
+  branch: string
+  /** 目录是否还在。 */
+  exists: boolean
+  /** worktree 当前检出的分支（漂移时与 branch 不同）。 */
+  current: string | null
+  changedFiles: number
 }
 
 /** 团队成员（根会话树里的在线 agent）。 */
@@ -256,9 +272,25 @@ export async function collectTeam(ctx: Context, service: GitService, focusPath: 
         repo: p?.repo ?? null,
         branch: p?.branch ?? null,
         changedFiles: files.length,
+        worktree: null,
         live: task.ownerId !== undefined && members.some((agent) => agent.id === task.ownerId),
       }
     })
+
+    // 任务级隔离：把派生过的 worktree 现状拼到任务行上（台账 + 磁盘实测）。
+    for (const task of tasks) {
+      const entry = findWorktree(task.id, root.id)
+      if (entry === undefined) continue
+      const exists = existsSync(entry.path)
+      let changedFiles = 0
+      let current: string | null = null
+      if (exists) {
+        const p = await probe(service, entry.path)
+        changedFiles = p.files.length
+        current = p.branch
+      }
+      task.worktree = { path: entry.path, branch: entry.branch, exists, current, changedFiles }
+    }
 
     boards.push({
       rootId: root.id,
