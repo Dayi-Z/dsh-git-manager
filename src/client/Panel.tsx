@@ -1541,10 +1541,121 @@ function AgentView({ api, events }: { api: GitManagerApi; events: GitEvent[] }):
 }
 
 // ---------------------------------------------------------------------------
+// Team view（只读任务板）
+// ---------------------------------------------------------------------------
+
+/** 仓库路径的最后一段；板头只展示可读的仓库名。 */
+function repoName(path: string | null): string {
+  if (path === null || path === '') return '—'
+  return path.split(/[\\/]/).filter(Boolean).pop() ?? path
+}
+
+const TEAM_STATUS: Record<string, string> = {
+  pending: 'team.task.pending',
+  in_progress: 'team.task.inProgress',
+  completed: 'team.task.completed',
+}
+
+function Team({ api, path }: { api: GitManagerApi; path?: string }): JSX.Element {
+  const { data: view, error, reload } = usePoll(() => api.team(path), [path], 6000)
+  // 轮询失败只报一次（单槽横幅），恢复后再失败会再次提示。
+  const lastError = useRef<string | null>(null)
+  useEffect(() => {
+    if (error !== null && error !== lastError.current) report('err', t('common.error'), error)
+    lastError.current = error
+  }, [error])
+
+  return (
+    <div className="gm-team">
+      <div className="gm-team-bar">
+        <span className="gm-team-title">{t('team.title')}</span>
+        <button className="gm-btn sm" title={t('team.refresh')} onClick={reload}><Icon name="sync" size={13} /></button>
+        {view ? <span className="gm-team-ms">{t('team.ms')} · {view.ms} ms</span> : null}
+      </div>
+
+      {view === null
+        ? (error !== null ? <div className="gm-err">{error}</div> : <div className="gm-team-none">{t('common.loading')}</div>)
+        : !view.available
+          ? <div className="gm-team-note">{t('team.unavailable')}</div>
+          : !view.anyEnabled
+            ? <div className="gm-team-note">{t('team.disabled')}</div>
+            : (
+              <>
+                {view.overlaps.length > 0 ? (
+                  <div className="gm-team-overlaps">
+                    <div className="head"><Icon name="alert" size={12} />{t('team.overlaps')}</div>
+                    {view.overlaps.map((o) => (
+                      <div className="gm-team-overlap" key={o.file}>
+                        <span className="f" title={o.file}>{o.file}</span>
+                        <span className="ts">{o.tasks.join(' · ')}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : <div className="gm-team-none">{t('team.overlapsNone')}</div>}
+
+                {view.boards.map((board) => (
+                  <div className="gm-team-board" key={board.rootId}>
+                    <div className="gm-team-board-head">
+                      <span className="gm-team-lead">{t('team.lead')} · {board.rootId.slice(0, 8)}</span>
+                      <span className="gm-team-meta" title={board.repo ?? ''}>{repoName(board.repo)}</span>
+                      {board.branch !== null ? <span className="gm-team-meta">{t('team.branch')} {board.branch}</span> : null}
+                    </div>
+                    {board.failure !== undefined && board.failure !== ''
+                      ? <div className="gm-team-failure"><Icon name="alert" size={11} /> {t('team.failure')} · {board.failure}</div>
+                      : null}
+
+                    {board.tasks.length === 0
+                      ? <div className="gm-team-none">{t('team.noTasks')}</div>
+                      : board.tasks.map((task) => {
+                        const offline = task.live === false && task.status === 'in_progress'
+                        const scopeOk = task.writeScopes.length > 0 && task.scopeHits.length === 0
+                        return (
+                          <div className="gm-team-task" key={task.id}>
+                            <div className="gm-team-task-line">
+                              <span className={`gm-team-status ${task.status}`}>{t(TEAM_STATUS[task.status] ?? task.status)}</span>
+                              <span className="gm-team-subject" title={task.subject}>{task.subject}</span>
+                              <span className="gm-team-owner">{task.ownerName ?? t('team.task.unowned')}</span>
+                              {offline ? <span className="gm-team-offline">{t('team.task.offline')}</span> : null}
+                            </div>
+                            <div className="gm-team-task-meta">
+                              {task.branch !== null ? <span>{t('team.branch')} {task.branch}</span> : null}
+                              <span>{task.changedFiles} {t('team.files')}</span>
+                              <span>{task.writeScopes.length > 0 ? task.writeScopes.join(', ') : t('team.task.scopeNone')}</span>
+                            </div>
+                            {task.scopeHits.length > 0 ? (
+                              <div className="gm-team-overrun">
+                                <Icon name="alert" size={11} /> {t('team.task.overrun')} · {task.scopeHits.join(', ')}
+                              </div>
+                            ) : scopeOk ? <div className="gm-team-scope-ok">{t('team.task.scopeOk')}</div> : null}
+                          </div>
+                        )
+                      })}
+
+                    {board.members.length > 0 ? (
+                      <div className="gm-team-members">
+                        <div className="head">{t('team.members')} ({board.members.length})</div>
+                        {board.members.map((m) => (
+                          <div className="gm-team-member" key={m.id}>
+                            <span className="n">{m.name ?? m.id.slice(0, 8)}{m.root ? ` · ${t('team.lead')}` : ''}</span>
+                            <span className="m">{m.branch ?? '—'}</span>
+                            <span className="m">{m.changedFiles} {t('team.files')}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                ))}
+              </>
+            )}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // Main panel
 // ---------------------------------------------------------------------------
 
-type TabId = 'branches' | 'changes' | 'graph' | 'github' | 'agent'
+type TabId = 'branches' | 'changes' | 'graph' | 'github' | 'agent' | 'team'
 /** GitHub 这一块内聚度很高，没必要和"分支/变更/图谱"并排占三个页签位。 */
 type GithubTab = 'prs' | 'issues' | 'connect'
 
@@ -1887,8 +1998,9 @@ function CompassPanelInner({ api, sessions, cwd, sessionId, collapsed = false, o
     ['graph', 'tab.graph'],
     ['github', 'tab.github'],
     ['agent', 'tab.agent'],
+    ['team', 'tab.team'],
   ]
-  const TAB_ICONS: Record<TabId, IconName> = { branches: 'git-branch', changes: 'diff', graph: 'commit', github: 'git-pr', agent: 'bot' }
+  const TAB_ICONS: Record<TabId, IconName> = { branches: 'git-branch', changes: 'diff', graph: 'commit', github: 'git-pr', agent: 'bot', team: 'bot' }
   const GITHUB_TABS: Array<[GithubTab, string]> = [['prs', 'tab.prs'], ['issues', 'tab.issues'], ['connect', 'tab.connect']]
 
   return (
@@ -2024,7 +2136,7 @@ function CompassPanelInner({ api, sessions, cwd, sessionId, collapsed = false, o
       </div>
       <OpBanner />
       <div className="gm-body">
-        {!path ? <Empty icon="folder" title={t('repo.none')} /> : (
+        {tab === 'team' ? <Team api={api} path={path === '' ? undefined : path} /> : !path ? <Empty icon="folder" title={t('repo.none')} /> : (
           <>
             <ConflictStrip api={api} path={path} />
             {tab === 'branches' && <Branches api={api} path={path} />}

@@ -25,6 +25,7 @@ import { ancestorOriginUrl } from './git-service.ts'
 import { shelfAdd, shelfAddAuto, shelfList, shelfRemove } from './repo-store.ts'
 import { gitRootOf } from './git-root.ts'
 import { scanRepos } from './repo-scan.ts'
+import { collectTeam } from './team.ts'
 import type { ActivityTracker } from './activity.ts'
 
 type Envelope<T> = { ok: true; value: T } | { ok: false; error: GitError }
@@ -186,6 +187,12 @@ export function route(services: Services) {
         autoAdded: activity.autoAdded(),
         repos: await listGitWorkspaces(ctx),
       })
+      // Agent Team × Git：任务板 × 每个成员的仓库/分支/未提交改动，外加写范围
+      // 越界与实际改动冲突预警。只读，不装配 agentTeams 时返回 available:false。
+      case '/gitm/team': {
+        const p = field(payload, 'path')
+        return wrap(async () => await collectTeam(ctx, service, p))
+      }
       case '/gitm/repos-add': {
         const p = field(payload, 'path')
         if (p === null) return fail(res, BAD_REQUEST, 400)

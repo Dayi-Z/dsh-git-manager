@@ -395,6 +395,43 @@ export const css = `
 .gm-fstats.add{color:var(--gm-green)}
 .gm-fstats.del{color:var(--gm-red)}
 
+/* ── Team board (read-only) ───────────────────────────────────────────── */
+
+.gm-team{display:flex;flex-direction:column;gap:8px}
+.gm-team-bar{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--gm-hairline);background:var(--gm-bg)}
+.gm-team-title{font:var(--dsw-font-xxs-strong-12)}
+.gm-team-ms{margin-left:auto;color:var(--gm-fg-3);font-family:var(--gm-mono);font-size:10px}
+.gm-team-note{padding:8px 10px;border:1px solid var(--gm-hairline);border-radius:8px;background:var(--gm-bg-soft);color:var(--gm-fg-2);font:var(--dsw-font-xxxs-11);line-height:1.5}
+.gm-team-none{padding:2px 0;color:var(--gm-fg-3);font:var(--dsw-font-xxxs-11)}
+.gm-team-overlaps{padding:6px 10px;border:1px solid color-mix(in srgb,var(--gm-red) 45%,transparent);border-radius:8px;background:var(--gm-red-soft)}
+.gm-team-overlaps .head{display:flex;align-items:center;gap:5px;margin-bottom:2px;color:var(--gm-red);font:var(--dsw-font-xxxs-strong-11)}
+.gm-team-overlap{display:flex;gap:6px;align-items:baseline;padding:1px 0;font-size:11px}
+.gm-team-overlap .f{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--gm-mono)}
+.gm-team-overlap .ts{flex:none;color:var(--gm-fg-2)}
+.gm-team-board{padding:8px 10px;border:1px solid var(--gm-hairline);border-radius:8px}
+.gm-team-board-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;margin-bottom:6px}
+.gm-team-lead{font:var(--dsw-font-xxs-strong-12)}
+.gm-team-meta{color:var(--gm-fg-3);font-family:var(--gm-mono);font-size:10px}
+.gm-team-failure{margin-bottom:6px;padding:4px 8px;border-radius:6px;background:var(--gm-red-soft);color:var(--gm-red);font:var(--dsw-font-xxxs-11);word-break:break-word}
+.gm-team-task{padding:5px 0;border-top:1px solid var(--gm-hairline)}
+.gm-team-task:first-of-type{border-top:0;padding-top:0}
+.gm-team-task-line{display:flex;align-items:baseline;gap:6px;min-width:0}
+.gm-team-status{flex:none;padding:0 6px;border:1px solid var(--gm-border);border-radius:999px;color:var(--gm-fg-2);font:var(--dsw-font-xxxs-strong-11)}
+.gm-team-status.pending{color:var(--gm-amber);border-color:color-mix(in srgb,var(--gm-amber) 45%,transparent);background:var(--gm-amber-soft)}
+.gm-team-status.in_progress{color:var(--gm-info);border-color:color-mix(in srgb,var(--gm-info) 45%,transparent);background:var(--gm-info-soft)}
+.gm-team-status.completed{color:var(--gm-green);border-color:color-mix(in srgb,var(--gm-green) 45%,transparent);background:var(--gm-green-soft)}
+.gm-team-subject{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--dsw-font-xxs-strong-12)}
+.gm-team-owner{flex:none;color:var(--gm-fg-2);font:var(--dsw-font-xxxs-11)}
+.gm-team-offline{flex:none;color:var(--gm-amber);font:var(--dsw-font-xxxs-11)}
+.gm-team-task-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px;padding-left:2px;color:var(--gm-fg-3);font-family:var(--gm-mono);font-size:10px}
+.gm-team-overrun{margin-top:2px;color:var(--gm-red);font:var(--dsw-font-xxxs-11);word-break:break-word}
+.gm-team-scope-ok{margin-top:2px;color:var(--gm-fg-3);font:var(--dsw-font-xxxs-11)}
+.gm-team-members{margin-top:7px;padding-top:6px;border-top:1px solid var(--gm-hairline)}
+.gm-team-members .head{margin-bottom:3px;color:var(--gm-fg-3);font:var(--dsw-font-xxxs-strong-11)}
+.gm-team-member{display:flex;align-items:baseline;gap:8px;font-size:11px}
+.gm-team-member .n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gm-team-member .m{margin-left:auto;flex:none;color:var(--gm-fg-3);font-family:var(--gm-mono);font-size:10px}
+
 /* ── Settings popover (overlay: hairline + token elevation) ────────────── */
 
 .gm-settings{position:absolute;top:calc(100% - 6px);right:8px;z-index:60;display:flex;flex-direction:column;gap:8px;min-width:230px;padding:10px;border:1px solid var(--gm-border);border-radius:10px;background:var(--gm-bg-raise);box-shadow:var(--gm-shadow)}

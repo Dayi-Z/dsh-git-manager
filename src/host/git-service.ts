@@ -137,6 +137,28 @@ export class GitService {
     return run.exitCode === 0 && run.stdout.trim() !== ''
   }
 
+  /**
+   * 轻量探测：当前分支 + 未提交改动文件（仓库相对路径）。**不做 workspace 门禁**——
+   * 团队视图要探的是每个成员自己的工作目录，那里未必是已注册工作区；调用方保证
+   * 目录存在（由 `gitRootOf` 先确认过是仓库）。
+   */
+  async probeChanges(dir: string): Promise<{ branch: string; files: string[] }> {
+    const [branchRun, statusRun] = await Promise.all([
+      this.runner.run(['symbolic-ref', '--quiet', '--short', 'HEAD'], dir),
+      this.runner.run(['status', '--porcelain'], dir),
+    ])
+    const files: string[] = []
+    if (statusRun.exitCode === 0) {
+      for (const line of statusRun.stdout.split('\n')) {
+        if (line.trim().length < 4) continue
+        const raw = line.slice(3).trim()
+        const arrow = raw.lastIndexOf(' -> ')
+        files.push(arrow >= 0 ? raw.slice(arrow + 4) : raw)
+      }
+    }
+    return { branch: branchRun.exitCode === 0 ? branchRun.stdout.trim() : '', files }
+  }
+
   async branches(path: string): Promise<BranchesView> {
     const canonical = await this.requireWorkspace(path)
     const [repo, current] = await Promise.all([this.repoName(canonical), this.currentBranch(canonical)])

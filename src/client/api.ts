@@ -88,8 +88,53 @@ export interface PullRequestDetail extends PullRequestSummary {
   comments: Array<{ id: number; user: string; path: string; line?: number | null; body: string; createdAt: string }>
   checkRuns: Array<{ name: string; status: string; conclusion: string | null }>
 }
-export interface RepoInfo { owner: string; repo: string; branch: string; prNumber: number | null; connected: boolean; login?: string }
-export interface OpResult { ok: boolean; output: string; error?: { code: string; message: string } }
+/** 团队任务 × git 落点（/gitm/team 的单行）。 */
+export interface TeamTaskRow {
+  id: string
+  subject: string
+  description: string
+  status: 'pending' | 'in_progress' | 'completed' | 'deleted'
+  ownerId?: string
+  ownerName?: string
+  blockedBy: string[]
+  writeScopes: string[]
+  ready: boolean
+  writeScopeWarnings: string[]
+  /** 声明的写范围与实际未提交改动的交集。 */
+  scopeHits: string[]
+  repo: string | null
+  branch: string | null
+  changedFiles: number
+  live: boolean
+}
+export interface TeamMemberRow {
+  id: string
+  name?: string
+  cwd: string | null
+  repo: string | null
+  branch: string | null
+  changedFiles: number
+  root: boolean
+}
+export interface TeamBoard {
+  rootId: string
+  cwd: string | null
+  repo: string | null
+  branch: string | null
+  enabled: boolean
+  tasks: TeamTaskRow[]
+  members: TeamMemberRow[]
+  failure?: string
+}
+export interface TeamView {
+  available: boolean
+  anyEnabled: boolean
+  boards: TeamBoard[]
+  overlaps: Array<{ file: string; tasks: string[] }>
+  focus: { path: string; repo: string | null; branch: string | null; changedFiles: number } | null
+  ms: number
+}
+export interface RepoInfo { owner: string; repo: string; branch: string; prNumber: number | null; connected: boolean; login?: string }export interface OpResult { ok: boolean; output: string; error?: { code: string; message: string } }
 export interface IssueSummary {
   number: number; title: string; state: 'open' | 'closed'; user: string;
   createdAt: string; labels: string[]; commentCount: number
@@ -110,6 +155,8 @@ export class GitManagerApi {
   removeRepo(path: string): Promise<WorkspaceEntry[]> { return call('/gitm/repos-remove', { path }) }
   /** 向下扫描一个容器目录里的所有 git 仓库（默认 3 层），返回合并后的清单。 */
   scanRepos(path: string, depth?: number): Promise<WorkspaceEntry[]> { return call('/gitm/repos-scan', { path, ...(depth === undefined ? {} : { depth }) }) }
+  /** Agent Team 任务板 × git 落点（只读聚合；宿主没装配 agentTeams 时 available=false）。 */
+  team(path?: string): Promise<TeamView> { return call('/gitm/team', path === undefined ? {} : { path }) }
   branches(path: string): Promise<BranchesView> { return call('/gitm/branches', { path }) }
   graph(path: string): Promise<GraphView> { return call('/gitm/graph', { path }) }
   flow(path: string): Promise<FlowSnapshot> { return call('/gitm/flow', { path }) }
